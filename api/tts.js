@@ -33,7 +33,7 @@ async function synth(p, text, voice, req) {
     headers: { 'xi-api-key': E.ELEVENLABS_API_KEY.trim(), 'Content-Type': 'application/json' },
     body: JSON.stringify({ text, model_id: 'eleven_flash_v2_5', language_code: 'de' })
   });
-  if (!r.ok) { const b = (await r.text()).slice(0, 400); console.error(p, r.status, b); throw Object.assign(Error(`${p} answered ${r.status}`), { detail: r.status }); }
+  if (!r.ok) { const b = (await r.text()).slice(0, 400); console.error(p, r.status, b); throw Object.assign(Error(/customer_verification_required|credit/i.test(b) ? 'Vercel needs a card or credit for AI Gateway' : `${p} answered ${r.status}`), { detail: r.status }); }
   return Buffer.from(p === 'gateway' ? Buffer.from((await r.json()).audio, 'base64') : await r.arrayBuffer());
 }
 

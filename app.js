@@ -39,7 +39,7 @@ const saveO=()=>store.set('prefs',O);
 let ac,provider=null,voiceNote='Checking the voice…';
 const tone=(f,t=.05,v=.05,at=0,type='sine')=>{if(!O.snd)return;try{ac??=new(window.AudioContext||webkitAudioContext)();if(ac.state==='suspended')ac.resume();const o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime+at;o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(.0001,n+t);o.connect(g).connect(ac.destination);o.start(n);o.stop(n+t)}catch(e){}};
 const player=new Audio(),clips=new Map();let turn=0;player.preservesPitch=true;
-const clip=(text,who)=>{const k=who+'|'+text;if(!clips.has(k)){if(clips.size>60){const[a,u]=clips.entries().next().value;clips.delete(a);u.then(URL.revokeObjectURL).catch(()=>{})}const p=fetch(`/api/tts?v=${who}&t=${encodeURIComponent(text)}`).then(async r=>{if(!r.ok)throw Error((await r.json().catch(()=>({}))).error||r.status);return URL.createObjectURL(await r.blob())});p.catch(e=>{clips.delete(k);voiceNote='The last line had no sound: '+e.message});clips.set(k,p)}return clips.get(k)};
+const clip=(text,who)=>{const k=who+'|'+text;if(!clips.has(k)){if(clips.size>60){const[a,u]=clips.entries().next().value;clips.delete(a);u.then(URL.revokeObjectURL).catch(()=>{})}const p=fetch(`/api/tts?v=${who}&t=${encodeURIComponent(text)}`).then(async r=>{if(!r.ok)throw Error((await r.json().catch(()=>({}))).error||r.status);return URL.createObjectURL(await r.blob())});p.catch(e=>{clips.delete(k);voiceNote='No sound: '+e.message});clips.set(k,p)}return clips.get(k)};
 const hush=()=>{turn++;player.pause()};
 // Plays lines in order. Resolves true when they were heard, false when anything stopped or failed.
 async function speak(lines,onLine,force){
@@ -102,7 +102,7 @@ function next(){
   $('en').textContent=listen?'Type what you hear':c.en;
   for(const[i,e]of[$('q'),$('en'),sl].entries())anim(e,[{opacity:0,transform:'translateY(16px)'},{opacity:1,transform:'none'}],{duration:320,delay:i*50,fill:'backwards'});
   $('chip').textContent=c.kind==='w'?'':tagOf[c.tag]?.[1]||'';
-  if(listen)speak([{text:plain(c.de),who:'you'}],null,1);else if(c.q)speak([{text:c.q,who:'them'}]);
+  if(listen){const me=K;clip(plain(c.de),'you').then(()=>{if(K===me&&!K.done)speak([{text:plain(c.de),who:'you'}],null,1)},()=>{if(K===me&&!K.done)$('en').textContent=c.en+' (no sound right now, see Options)'})}else if(c.q)speak([{text:c.q,who:'them'}]);
   warm(c);warm(byId[S.q[1]?.id]);live();focusKb();
 }
 const graphemes=s=>[...new Intl.Segmenter('en',{granularity:'grapheme'}).segment(s)].map(x=>x.segment).filter(x=>x.trim());
