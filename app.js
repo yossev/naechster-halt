@@ -7,7 +7,7 @@ const key=(d=new Date())=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,
 const midnight=n=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()+n);return +d};
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('halt.'+k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem('halt.'+k,JSON.stringify(v))}catch(e){}}};
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
-const HUE={markt:145,bahnhof:262,weg:95,cafe:55,amt:290,uni:250,wohnung:35,arzt:190,job:225,reden:330,kind:15};
+const HUE={alltag:75,markt:145,bahnhof:262,weg:95,cafe:55,amt:290,uni:250,wohnung:35,arzt:190,job:225,reden:330,kind:15};
 
 // ---------- cards ----------
 const hash=s=>{let a=5381,b=52711;for(const c of s){const n=c.codePointAt(0);a=(a*33^n)>>>0;b=(b*31^n)>>>0}return 'c'+a.toString(36)+b.toString(36)};
@@ -36,30 +36,34 @@ const O={help:'auto',len:'12',goal:'40',speed:'1',voice:true,snd:true,auto:true,
 const saveO=()=>store.set('prefs',O);
 
 // ---------- sound and voice ----------
-let ac,provider=null,voiceNote='Checking the voice…';
+let ac;
 const tone=(f,t=.05,v=.05,at=0,type='sine')=>{if(!O.snd)return;try{ac??=new(window.AudioContext||webkitAudioContext)();if(ac.state==='suspended')ac.resume();const o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime+at;o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,n);g.gain.exponentialRampToValueAtTime(.0001,n+t);o.connect(g).connect(ac.destination);o.start(n);o.stop(n+t)}catch(e){}};
-const player=new Audio(),clips=new Map();let turn=0;player.preservesPitch=true;
-const clip=(text,who)=>{const k=who+'|'+text;if(!clips.has(k)){if(clips.size>60){const[a,u]=clips.entries().next().value;clips.delete(a);u.then(URL.revokeObjectURL).catch(()=>{})}const p=fetch(`/api/tts?v=${who}&t=${encodeURIComponent(text)}`).then(async r=>{if(!r.ok)throw Error((await r.json().catch(()=>({}))).error||r.status);return URL.createObjectURL(await r.blob())});p.catch(e=>{clips.delete(k);voiceNote='No sound: '+e.message});clips.set(k,p)}return clips.get(k)};
-const hush=()=>{turn++;player.pause()};
+const player=new Audio(),clips=new Map();let turn=0,device=null;player.preservesPitch=true;
+// Every built-in line is a recording in /audio. Your own cards use the device's German voice until they get one.
+const REC=new Set(window.AUDIO||[]),file=(t,w)=>w+'-'+hash(t).slice(1),has=(t,w)=>REC.has(file(t,w));
+const findDevice=()=>{try{const v=speechSynthesis.getVoices().filter(v=>/^de/i.test(v.lang));device=v.find(x=>/natural|premium|enhanced|google/i.test(x.name))||v[0]||null}catch(e){}};
+try{speechSynthesis.addEventListener('voiceschanged',findDevice)}catch(e){}findDevice();
+const clip=(text,who)=>{const k=file(text,who);if(!clips.has(k)){if(clips.size>60){const[a,u]=clips.entries().next().value;clips.delete(a);u.then(URL.revokeObjectURL).catch(()=>{})}const p=fetch(`audio/${k}.mp3`).then(async r=>{if(!r.ok)throw Error(r.status);return URL.createObjectURL(await r.blob())});p.catch(()=>clips.delete(k));clips.set(k,p)}return clips.get(k)};
+const hush=()=>{turn++;player.pause();try{speechSynthesis.cancel()}catch(e){}};
+const deviceSay=t=>new Promise((ok,no)=>{if(!device)return no();const u=new SpeechSynthesisUtterance(t);u.voice=device;u.lang=device.lang;u.rate=.95*O.speed;u.onend=ok;u.onerror=no;speechSynthesis.speak(u)});
 // Plays lines in order. Resolves true when they were heard, false when anything stopped or failed.
 async function speak(lines,onLine,force){
-  if(!provider||!(O.voice||force))return false;hush();const me=turn;lines.forEach(l=>clip(l.text,l.who).catch(()=>{}));
+  if(!(O.voice||force))return false;hush();const me=turn;lines.forEach(l=>has(l.text,l.who)&&clip(l.text,l.who).catch(()=>{}));
   for(let i=0;i<lines.length;i++){
-    try{const u=await clip(lines[i].text,lines[i].who);if(me!==turn)return false;player.src=u;player.playbackRate=+O.speed;
-      await new Promise((ok,no)=>{player.onended=ok;player.onerror=no;player.onpause=()=>{if(!player.ended)no()};player.play().then(()=>onLine?.(i),no)})}catch(e){return false}
+    try{if(!has(lines[i].text,lines[i].who)){onLine?.(i);await deviceSay(lines[i].text)}else{const u=await clip(lines[i].text,lines[i].who);if(me!==turn)return false;player.src=u;player.playbackRate=+O.speed;
+      await new Promise((ok,no)=>{player.onended=ok;player.onerror=no;player.onpause=()=>{if(!player.ended)no()};player.play().then(()=>onLine?.(i),no)})}}catch(e){return false}
     if(me!==turn)return false;if(i<lines.length-1)await new Promise(r=>setTimeout(r,260));if(me!==turn)return false}
   return true;
 }
 const parts=c=>[...(c.q?[{text:c.q,who:'them'}]:[]),{text:plain(c.de),who:'you'}];
-const warm=c=>{if(provider&&O.voice&&c)parts(c).forEach(l=>clip(l.text,l.who).catch(()=>{}))};
-fetch('/api/tts?check=1').then(r=>r.ok?r.json():{}).catch(()=>({})).then(d=>{provider=d.provider||null;voiceNote=provider?'Voice by '+({azure:'Azure Speech',elevenlabs:'ElevenLabs',gateway:'ElevenLabs through Vercel'}[provider]):'The voice only works on the deployed site.';modes();$('hear').hidden=!provider;warm(K?.c)});
+const warm=c=>{if(O.voice&&c)parts(c).forEach(l=>has(l.text,l.who)&&clip(l.text,l.who).catch(()=>{}))};
 
 // ---------- modes ----------
-const MODES=[['Mix',{}],['Words',{kind:'w'}],['Sentences',{kind:'s'}],['Dialogue',{talk:1}],['Listening',{listen:1}],['Places','places'],['Grammar','grammar']];
+const MODES=[['Mix',{}],['Words',{kind:'w'}],['Sentences',{kind:'s'}],['Dialogue',{talk:1}],['Listening',{listen:1}],['Places','places'],['Grammar','grammar'],['Day to day',{scene:'alltag'}]];
 let mode=0;
 function modes(){
   if(!$('ink'))$('modes').innerHTML=MODES.map((m,i)=>`<button data-m="${i}">${m[0]}</button>`).join('')+'<span id="ink"></span>';
-  const bs=[...$('modes').querySelectorAll('button')];bs.forEach((b,i)=>b.setAttribute('aria-pressed',i===mode));bs[4].disabled=!provider;bs[4].title=provider?'':'Needs the voice';
+  const bs=[...$('modes').querySelectorAll('button')];bs.forEach((b,i)=>b.setAttribute('aria-pressed',i===mode));
   bs[5].textContent=S?.f.scene&&mode===5?sceneOf[S.f.scene][1]:'Places';bs[6].textContent=S?.f.tag&&mode===6?tagOf[S.f.tag][1]:'Grammar';
   const b=bs[mode];$('ink').style.transform=`translateX(${b.offsetLeft+b.offsetWidth/2-10}px)`;
 }
@@ -75,11 +79,11 @@ function pickCards(f){
   if(f.talk)return p;
   if(f.due)p=p.filter(due);
   const n=+O.len,d=shuffle(p.filter(due)).sort((a,b)=>C(a.id)[3]-C(b.id)[3]),own=shuffle(p.filter(c=>!C(c.id)&&c.own)),fresh=shuffle(p.filter(c=>!C(c.id)&&!c.own)),rest=p.filter(c=>C(c.id)&&!due(c)).sort((a,b)=>C(a.id)[3]-C(b.id)[3]);
-  if(f.listen){const seen=[...d,...rest].filter(c=>c.kind==='s');return shuffle([...seen,...own,...fresh].slice(0,n))}
+  if(f.listen){p=p.filter(c=>device||has(plain(c.de),'you'));const seen=[...d,...rest].filter(c=>c.kind==='s');return shuffle([...seen,...own,...fresh].slice(0,n))}
   return shuffle([...d,...own,...fresh,...rest].slice(0,n));
 }
 
-const view=p=>{phase=p;for(const x of['play','duo','end'])$(x).hidden=x!==p;$('hint').hidden=p!=='play';$('uml').hidden=p!=='play';$('skip').hidden=p!=='duo';$('hear').hidden=!provider||p==='end'};
+const view=p=>{phase=p;for(const x of['play','duo','end'])$(x).hidden=x!==p;$('hint').hidden=p!=='play';$('uml').hidden=p!=='play';$('skip').hidden=p!=='duo';$('hear').hidden=p==='end'};
 const typing=b=>document.body.classList.toggle('typing',b);
 const focusKb=()=>$('kb')?.focus({preventScroll:true});
 let lit=0;const glow=h=>{const a=$('glow').children;if(a[lit].style.getPropertyValue('--g')===String(h))return;lit^=1;a[lit].style.setProperty('--g',h);a[lit].className='on';a[lit^1].className='';document.documentElement.style.setProperty('--h',h)};
@@ -102,7 +106,7 @@ function next(){
   $('en').textContent=listen?'Type what you hear':c.en;
   for(const[i,e]of[$('q'),$('en'),sl].entries())anim(e,[{opacity:0,transform:'translateY(16px)'},{opacity:1,transform:'none'}],{duration:320,delay:i*50,fill:'backwards'});
   $('chip').textContent=c.kind==='w'?'':tagOf[c.tag]?.[1]||'';
-  if(listen){const me=K;clip(plain(c.de),'you').then(()=>{if(K===me&&!K.done)speak([{text:plain(c.de),who:'you'}],null,1)},()=>{if(K===me&&!K.done)$('en').textContent=c.en+' (no sound right now, see Options)'})}else if(c.q)speak([{text:c.q,who:'them'}]);
+  if(listen)speak([{text:plain(c.de),who:'you'}],null,1);else if(c.q)speak([{text:c.q,who:'them'}]);
   warm(c);warm(byId[S.q[1]?.id]);live();focusKb();
 }
 const graphemes=s=>[...new Intl.Segmenter('en',{granularity:'grapheme'}).segment(s)].map(x=>x.segment).filter(x=>x.trim());
@@ -220,21 +224,29 @@ function progress(){
   if(hard.length)$('pd').onclick=()=>{mode=0;start({ids:shuffle(hard.map(c=>c.id))});shut()};
 }
 const rich=de=>{let o=false;return esc(de).replace(/\*/g,()=>(o=!o)?'<u>':'</u>')+(o?'</u>':'')};
-const row=c=>`<li data-id="${esc(c.id)}"><span class="em" aria-hidden="true">${esc(c.emo)}</span><div class="tx"><b lang="de">${rich(c.de)}</b><span>${esc(c.en)}</span></div>${meter(strength(c)/5)}${provider?'<button data-a="say">Hear</button>':''}${c.own?'<button data-a="edit">Edit</button><button data-a="del">Delete</button>':''}</li>`;
+const ago=t=>{const d=Math.round((midnight(0)-new Date(t).setHours(0,0,0,0))/DAY);return d<=0?'today':d===1?'yesterday':d+' days ago'};
+const stat=c=>{const p=C(c.id);if(!p)return'';const d=Math.ceil((p[3]-Date.now())/DAY);return `<span class="hist">${p[4]}x, ${Math.round(p[6]/(p[6]+p[7]||1)*100)}% right, ${ago(p[8])}. ${p[3]<=Date.now()?'Due now':d===1?'Back tomorrow':`Back in ${d} days`}</span>`};
+const row=c=>`<li data-id="${esc(c.id)}"><span class="em" aria-hidden="true">${esc(c.emo)}</span><div class="tx"><b lang="de">${rich(c.de)}</b><span>${esc(c.en)}</span>${stat(c)}</div>${meter(strength(c)/5)}<button data-a="say">Hear</button>${c.own?'<button data-a="edit">Edit</button><button data-a="del">Delete</button>':''}</li>`;
 const opt=(v,t,s)=>`<option value="${v}"${s===v?' selected':''}>${t}</option>`,saveMine=m=>{store.set('mine',m);loadMine()};
 const put=(d,id=hash(plain(d.de)))=>{const m=store.get('mine',[]).filter(x=>x.id!==id);m.unshift({id,...d});saveMine(m);return id},drop=id=>saveMine(store.get('mine',[]).filter(x=>x.id!==id));
+let bankTab='did';
 function bank(edit){
   const e=edit||{};let lim=40;
-  sheet('Bank',`<details id="addd"${edit?' open':''}><summary>${edit?'Edit card':'Add your own'}</summary><form id="addf"><label>German<input id="a-de" required maxlength="160" lang="de" autocomplete="off" placeholder="Ich habe *einen* Termin." value="${esc(e.de)}"></label><label>English<input id="a-en" required maxlength="200" autocomplete="off" placeholder="I have an appointment." value="${esc(e.en)}"></label><label>The question before it, in German<input id="a-q" maxlength="160" lang="de" autocomplete="off" placeholder="Kann ich Ihnen helfen?" value="${esc(e.q)}"></label><label>That question in English<input id="a-qen" maxlength="200" autocomplete="off" value="${esc(e.qen)}"></label><div class="pair"><label>Emoji<input id="a-emo" maxlength="24" autocomplete="off" placeholder="📅" value="${esc(e.emo)}"></label><label>Place<select id="a-scene">${SCENES.map(s=>opt(s[0],s[1],e.scene||'reden')).join('')}</select></label></div><label>Grammar<select id="a-tag">${opt('','None','')+GRAMMAR.map(g=>opt(g[0],g[1],e.tag)).join('')}</select></label><label>Why it works that way<input id="a-why" maxlength="240" autocomplete="off" value="${esc(e.why)}"></label><p class="dim">Put *stars* around the part to drill. For nouns, include der, die or das.</p><button class="go">${edit?'Save changes':'Add to bank'}</button></form></details><details><summary>Paste a list</summary><form id="bulkf"><label>One per line: German = English<textarea id="bulk" rows="6" placeholder="die Brezel = the pretzel"></textarea></label><button class="go">Add all</button></form></details><p id="msg" role="status" class="dim"></p><div><div class="pair"><label>Search<input id="bq" type="search" placeholder="German or English"></label><label>Show<select id="bf">${opt('','Everything')+opt('own','Added by you')+opt('due','Due now')+opt('w','Words')+opt('s','Sentences')+SCENES.map(s=>opt(s[0],s[1])).join('')}</select></label></div><ul class="rows" id="list" style="margin-top:12px"></ul><button class="alt" id="more">Show more</button></div>`);
-  const draw=()=>{const q=$('bq').value.trim().toLowerCase(),f=$('bf').value,r=all.filter(c=>(!q||(plain(c.de)+' '+c.en).toLowerCase().includes(q))&&(!f||(f==='own'?c.own:f==='due'?due(c):f==='w'||f==='s'?c.kind===f:c.scene===f)));$('list').innerHTML=r.slice(0,lim).map(row).join('')||'<li class="dim">Nothing matches. Try another word, or add it above.</li>';$('more').hidden=r.length<=lim};
-  draw();$('bq').oninput=$('bf').onchange=()=>{lim=40;draw()};$('more').onclick=()=>{lim+=60;draw()};$('sheet-b').ondraw=draw;
-  $('addf').onsubmit=x=>{x.preventDefault();const v=i=>$('a-'+i).value.trim(),d={de:v('de'),en:v('en'),q:v('q'),qen:v('qen'),emo:v('emo')||'📝',scene:v('scene'),tag:v('tag'),why:v('why'),at:Date.now()};if(!/\p{L}/u.test(d.de))return $('msg').textContent='The German needs at least one letter.';const id=put(d);if(edit&&edit.id!==id)drop(edit.id);bank();$('msg').textContent='Saved. New cards come up first in your next round.'};
-  $('bulkf').onsubmit=x=>{x.preventDefault();const ls=$('bulk').value.split('\n').map(l=>l.split(/\s*=\s*/)).filter(l=>l.length>1&&/\p{L}/u.test(l[0])&&l[1].trim());if(!ls.length)return $('msg').textContent='Write each line as German = English.';ls.forEach(([de,en])=>put({de:de.trim().slice(0,160),en:en.trim().slice(0,200),emo:'📝',scene:'reden',at:Date.now()}));bank();$('msg').textContent=`Added ${ls.length}.`};
+  const FORMS=`<details id="addd"${edit?' open':''}><summary>${edit?'Edit card':'Add your own'}</summary><form id="addf"><label>German<input id="a-de" required maxlength="160" lang="de" autocomplete="off" placeholder="Ich habe *einen* Termin." value="${esc(e.de)}"></label><label>English<input id="a-en" required maxlength="200" autocomplete="off" placeholder="I have an appointment." value="${esc(e.en)}"></label><label>The question before it, in German<input id="a-q" maxlength="160" lang="de" autocomplete="off" placeholder="Kann ich Ihnen helfen?" value="${esc(e.q)}"></label><label>That question in English<input id="a-qen" maxlength="200" autocomplete="off" value="${esc(e.qen)}"></label><div class="pair"><label>Emoji<input id="a-emo" maxlength="24" autocomplete="off" placeholder="📅" value="${esc(e.emo)}"></label><label>Place<select id="a-scene">${SCENES.map(s=>opt(s[0],s[1],e.scene||'reden')).join('')}</select></label></div><label>Grammar<select id="a-tag">${opt('','None','')+GRAMMAR.map(g=>opt(g[0],g[1],e.tag)).join('')}</select></label><label>Why it works that way<input id="a-why" maxlength="240" autocomplete="off" value="${esc(e.why)}"></label><p class="dim">Put *stars* around the part to drill. For nouns, include der, die or das.</p><button class="go">${edit?'Save changes':'Add to bank'}</button></form></details><details><summary>Paste a list</summary><form id="bulkf"><label>One per line: German = English<textarea id="bulk" rows="6" placeholder="die Brezel = the pretzel"></textarea></label><button class="go">Add all</button></form></details>`;
+  sheet('Bank',`${edit?FORMS:''}<div><div class="tabs" id="tabs" role="group" aria-label="Show"></div><label style="margin-top:14px">Search<input id="bq" type="search" placeholder="German or English"></label><p id="msg" role="status" class="dim"></p><ul class="rows" id="list"></ul><button class="alt" id="more">Show more</button></div>${edit?'':FORMS}`);
+  const did=c=>!!C(c.id),TABS=[['did','Practised',did],['bad','Slipped on',c=>C(c.id)?.[7]>0],['due','Due now',due],['own','Added',c=>c.own],['all','Everything',()=>true]];
+  const draw=()=>{const q=$('bq').value.trim().toLowerCase(),t=TABS.find(x=>x[0]===bankTab);
+    $('tabs').innerHTML=TABS.map(x=>`<button data-tab="${x[0]}" aria-pressed="${x===t}">${x[1]} <span>${all.filter(x[2]).length}</span></button>`).join('');
+    const r=all.filter(c=>t[2](c)&&(!q||(plain(c.de)+' '+c.en).toLowerCase().includes(q)));if(bankTab!=='all'&&bankTab!=='own')r.sort((a,b)=>(C(b.id)?.[8]||0)-(C(a.id)?.[8]||0));
+    $('list').innerHTML=r.slice(0,lim).map(row).join('')||`<li class="dim">${q?'Nothing matches here. Try Everything.':{did:'Nothing yet. Every card you finish lands here.',bad:'No slips so far.',due:'Nothing is due. Nice.',own:'Add your first card below.'}[bankTab]||''}</li>`;$('more').hidden=r.length<=lim};
+  draw();$('bq').oninput=()=>{lim=40;draw()};$('tabs').onclick=x=>{const t=x.target.closest('[data-tab]')?.dataset.tab;if(t){bankTab=t;lim=40;draw()}};$('more').onclick=()=>{lim+=60;draw()};$('sheet-b').ondraw=draw;
+  $('addf').onsubmit=x=>{x.preventDefault();const v=i=>$('a-'+i).value.trim(),d={de:v('de'),en:v('en'),q:v('q'),qen:v('qen'),emo:v('emo')||'📝',scene:v('scene'),tag:v('tag'),why:v('why'),at:Date.now()};if(!/\p{L}/u.test(d.de))return $('msg').textContent='The German needs at least one letter.';const id=put(d);if(edit&&edit.id!==id)drop(edit.id);bankTab='own';bank();$('msg').textContent='Saved. New cards come up first in your next round.'};
+  $('bulkf').onsubmit=x=>{x.preventDefault();const ls=$('bulk').value.split('\n').map(l=>l.split(/\s*=\s*/)).filter(l=>l.length>1&&/\p{L}/u.test(l[0])&&l[1].trim());if(!ls.length)return $('msg').textContent='Write each line as German = English.';ls.forEach(([de,en])=>put({de:de.trim().slice(0,160),en:en.trim().slice(0,200),emo:'📝',scene:'reden',at:Date.now()}));bankTab='own';bank();$('msg').textContent=`Added ${ls.length}.`};
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const c=byId[b.closest('li').dataset.id];if(!c)return;const a=b.dataset.a;if(a==='say')speak(parts(c),null,1);if(a==='edit')bank(c);if(a==='del'){if(b.dataset.sure){drop(c.id);$('sheet-b').ondraw?.()}else{b.dataset.sure=1;b.textContent='Sure?'}}});
 function options(){
   const chk=(k,t,s)=>`<label class="chk"><span>${t}${s?`<small>${s}</small>`:''}</span><input type="checkbox" data-o="${k}"${O[k]?' checked':''}></label>`,sel=(k,t,xs)=>`<label>${t}<select data-o="${k}">${xs.map(x=>opt(x[0],x[1],O[k])).join('')}</select></label>`,L=document.documentElement.dataset.look;
-  sheet('Options',`<div class="looks">${['light','dark','brown'].map(l=>`<button data-look-set="${l}" aria-pressed="${l===L}">${l[0].toUpperCase()+l.slice(1)}</button>`).join('')}</div><div class="opt">${sel('help','How much to show',[['auto','Fade out as I learn it'],['all','Always show the letters'],['first','First letters only'],['none','Nothing, I will recall it']])}<div class="pair">${sel('len','Cards per round',['6','12','20','40'].map(x=>[x,x]))}${sel('goal','Daily goal',['20','40','60','100'].map(x=>[x,x]))}</div>${sel('speed','Speaking speed',[['1','Normal'],['0.85','A bit slower'],['0.7','Slow']])}${chk('voice','Read the German aloud',esc(voiceNote))}${chk('auto','Jump to the next one by itself','After you have heard it. Tap the note to stay.')}${chk('snd','Key sounds')}${chk('uml','Easy umlauts','a, o, u and s work for ä, ö, ü and ß')}${chk('caps','Strict capitals','Nouns need Shift')}</div><div class="opt"><h3>Move to another device</h3><p class="dim">Progress lives in this browser. Copy a backup here and paste it there.</p><div class="acts" style="justify-content:flex-start"><button class="alt" id="bcopy">Copy backup</button></div><form id="bform"><label>Paste a backup<textarea id="bpaste" rows="2"></textarea></label><button class="alt">Restore</button></form><p id="bmsg" role="status" class="dim"></p></div>`);
+  sheet('Options',`<div class="looks">${['light','dark','brown'].map(l=>`<button data-look-set="${l}" aria-pressed="${l===L}">${l[0].toUpperCase()+l.slice(1)}</button>`).join('')}</div><div class="opt">${sel('help','How much to show',[['auto','Fade out as I learn it'],['all','Always show the letters'],['first','First letters only'],['none','Nothing, I will recall it']])}<div class="pair">${sel('len','Cards per round',['6','12','20','40'].map(x=>[x,x]))}${sel('goal','Daily goal',['20','40','60','100'].map(x=>[x,x]))}</div>${sel('speed','Speaking speed',[['1','Normal'],['0.85','A bit slower'],['0.7','Slow']])}${chk('voice','Read the German aloud','A woman asks, a man answers')}${chk('auto','Jump to the next one by itself','After you have heard it. Tap the note to stay.')}${chk('snd','Key sounds')}${chk('uml','Easy umlauts','a, o, u and s work for ä, ö, ü and ß')}${chk('caps','Strict capitals','Nouns need Shift')}</div><div class="opt"><h3>Move to another device</h3><p class="dim">Progress lives in this browser. Copy a backup here and paste it there.</p><div class="acts" style="justify-content:flex-start"><button class="alt" id="bcopy">Copy backup</button></div><form id="bform"><label>Paste a backup<textarea id="bpaste" rows="2"></textarea></label><button class="alt">Restore</button></form><p id="bmsg" role="status" class="dim"></p></div>`);
   $('sheet-b').querySelectorAll('[data-o]').forEach(i=>i.onchange=()=>{O[i.dataset.o]=i.type==='checkbox'?i.checked:i.value;saveO();uml()});
   $('sheet-b').querySelectorAll('[data-look-set]').forEach(b=>b.onclick=()=>{O.look=b.dataset.lookSet;document.documentElement.dataset.look=O.look;saveO();$('sheet-b').querySelectorAll('[data-look-set]').forEach(x=>x.setAttribute('aria-pressed',x===b))});
   $('bcopy').onclick=async()=>{const t=JSON.stringify({p:P,mine:store.get('mine',[])});try{await navigator.clipboard.writeText(t);$('bmsg').textContent='Copied.'}catch(e){$('bpaste').value=t;$('bpaste').select();$('bmsg').textContent='Copy the text in the box.'}};

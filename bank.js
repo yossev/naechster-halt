@@ -4,6 +4,7 @@
 // Word: emoji | German with article | English | plural or note
 // Progress is keyed on the German text, so changing the German of a line resets that card.
 window.SCENES = [
+  ['alltag', 'Day to day', 'Im Alltag', '🤙'],
   ['markt', 'At the supermarket', 'Im Supermarkt', '🛒'],
   ['bahnhof', 'At the train station', 'Am Bahnhof', '🚆'],
   ['weg', 'Asking the way', 'Nach dem Weg fragen', '🧭'],
@@ -28,10 +29,56 @@ window.GRAMMAR = [
   ['neben', 'weil, dass, wenn', 'weil ich … bin'],
   ['trenn', 'Separable verbs', 'ich steige um'],
   ['konj', 'Polite forms', 'ich hätte gern'],
-  ['adj', 'Adjective endings', 'ein neuer Job']
+  ['adj', 'Adjective endings', 'ein neuer Job'],
+  ['slang', 'How people really talk', 'Mit Karte, bitte!']
 ];
 
 window.SENTENCES = {
+alltag: `
+>💳👋 | *Mit* *Karte*, bitte! | By card, please! | slang | Nobody says the full sentence at the till. Mit + dative: die Karte becomes mit Karte, no article. | Zwölf fünfzig, bitte. Bar oder mit Karte? | Twelve fifty, please. Cash or card?
+>🧾✋ | Nee, *passt* *schon*. | Nah, it's fine. | slang | nee is casual nein. Passt schon works for almost everything. | Brauchst du den Bon? | Do you need the receipt?
+>👋😄 | Danke, *dir* *auch*! | Thanks, you too! | slang | dir is dative, from: Ich wünsche dir auch einen schönen Tag. With Sie it's Ihnen auch. | Schönen Tag noch! | Have a nice day!
+>😎👍 | Na, *alles* *klar*? | Hey, you good? | slang | Na? alone already means: hey, how are you? | Hey! | Hey!
+>🤷‍♂️🙂 | *Muss* *ja*. | Can't complain. | slang | Literally: it has to. A very German answer to how are you. | Und, wie geht's? | So, how's it going?
+>🏃‍♂️💨 | Ich *muss* *los*. | I've got to go. | slang | gehen is left out. los means off, away. | Bleibst du noch? | Are you staying a bit longer?
+>✌️😁 | *Mach's* *gut*! | Take care! | slang | Short for mach es gut. Casual goodbye. | Okay, bis dann! | Okay, see you then!
+☕🥐 | *Einmal* Kaffee und Croissant, bitte. | One coffee and a croissant, please. | slang | einmal, zweimal: the normal way to order. No ich hätte gern needed.
+🥙🌶️ | Einmal Döner *mit* *alles*, bitte. | One kebab with everything, please. | slang | Grammar says mit allem. At the kebab shop everyone says mit alles.
+🥡👉 | *Zum* *Mitnehmen*, bitte. | To go, please. | slang | The answer to: Zum hier Essen oder zum Mitnehmen?
+🙅‍♂️🛍️ | Ohne Tüte, *geht* *so*. | No bag, it's fine like this. | slang | geht so here means: works like this. As an answer to how are you it means: so-so.
+✅🧾 | *Das* *war's*, danke. | That's all, thanks. | slang | When the cashier asks: Sonst noch was?
+🙋‍♂️💶 | *Zahlen*, bitte! | The bill, please! | slang | One word and the waiter comes.
+🚪🙏 | *Darf* ich mal *durch*? | Can I get past? | slang | gehen is left out. mal makes it friendly.
+🪑❓ | Ist *hier* noch *frei*? | Is this seat taken? | slang | Shorter than: Ist dieser Platz noch frei?
+😬🙏 | *Sorry*, mein Deutsch ist nicht so gut. | Sorry, my German isn't that good. | slang | sorry is completely normal in German.
+👂❓ | *Wie* *bitte*? | Sorry, what? | slang | Politer than was? and shorter than: Können Sie das wiederholen?
+💡😮 | *Ach* *so*! | Oh, I see! | slang | Say it the moment you understand something.
+👌😌 | *Kein* *Problem*! | No problem! | slang | Also: kein Ding, kein Stress.
+🤝👍 | *Kein* *Ding*! | No worries! | slang | A casual answer to danke.
+😮❓ | *Echt* *jetzt*? | For real? | slang | echt = real, really.
+💯😂 | *Auf* *jeden* *Fall*! | Definitely! | akk | Often shortened to: auf jeden!
+🙅‍♂️❌ | *Auf* *keinen* *Fall*! | No way! | akk | der Fall becomes keinen Fall.
+🔥😎 | Das ist *voll* *cool*. | That's really cool. | slang | voll, mega and krass all mean very.
+🤯🔥 | *Krass*, ey! | Wow, crazy! | slang | krass can be good or bad. ey is like hey or man.
+😴💤 | Ich hab *keinen* *Bock*. | I can't be bothered. | akk | keinen Bock haben: no desire at all. Friends only. hab is spoken habe.
+🍻🕗 | *Hast* *du* *Bock* auf ein Bier? | Do you fancy a beer? | akk | Bock haben auf + accusative.
+📱💬 | Ich *schreib* *dir* später. | I'll text you later. | dat | Spoken German drops the -e: ich schreib. dir is dative.
+⏰😬 | Bin *gleich* *da*! | Be right there! | slang | ich is left out, very common in texts.
+🚆😩 | Die Bahn *hat* *schon* *wieder* Verspätung. | The train is late yet again. | slang | schon wieder = again, and I'm annoyed about it.
+🤦‍♂️💸 | Das ist mir *zu* *teuer*. | That's too expensive for me. | dat | mir: for me, in my opinion.
+🤷‍♂️🤔 | *Keine* *Ahnung*. | No idea. | slang | Short for: Ich habe keine Ahnung.
+😐🤷‍♂️ | *Ist* *mir* *egal*. | I don't care. | dat | es is dropped. Neutral about pizza, rude about feelings.
+⚖️👌 | *Passt*! | Works for me! | slang | The most useful word in Germany.
+🆗👀 | Ich *guck* *mal*. | I'll have a look. | slang | gucken is everyday schauen. Northerners say kucken.
+🫵🙂 | *Sag* *mal*, hast du kurz Zeit? | Hey, do you have a second? | slang | sag mal opens a question, like: tell me.
+🌙🥱 | Ich bin *total* *müde*. | I'm totally tired. | slang | Or: ich bin fix und fertig.
+🎉😃 | *Geil*, es hat geklappt! | Awesome, it worked! | perfekt | geil is slang for great, friends only. klappen = to work out.
+🤞🍀 | Ich *drück* *dir* die Daumen! | Fingers crossed for you! | dat | Germans press their thumbs instead of crossing fingers.
+🍽️😋 | *Mahlzeit*! | Enjoy your lunch! | slang | Also how colleagues say hello around noon.
+🏙️👋 | *Ei* *gude*, wie? | Hey, how's it going? | slang | Pure Frankfurt. Answer with: Gude!
+🛋️🍿 | Ich *chill* heute zu Hause. | I'm chilling at home today. | slang | chillen is a normal German verb now.
+🌧️🙄 | So ein *Mist*! | Damn it! | slang | Mist is a harmless swear word, literally manure.
+😄🆗 | Na gut, *von* *mir* *aus*. | Alright, fine by me. | dat | von + dative: mir.`,
 markt: `
 >🧑‍💼👋 | Entschuldigung, *wo* *finde* *ich* die Milch? | Excuse me, where do I find the milk? | wort | In a W-question the verb comes second, then the subject: wo + finde + ich. | Kann ich Ihnen helfen? | Can I help you?
 >🥚➡️ | Und wo *sind* die Eier? | And where are the eggs? | wort | Eier is plural, so it takes sind, not ist. | Die Milch ist ganz hinten links. | The milk is at the very back on the left.
@@ -213,6 +260,30 @@ kind: `
 };
 
 window.WORDS = {
+alltag: `🆗|genau|exactly|you'll hear it in every sentence
+👌|klar|sure, of course|also: na klar
+👍|stimmt|true, that's right|das stimmt
+🔥|krass|crazy, intense|good or bad
+😎|geil|awesome|slang, friends only
+🙄|nervig|annoying|das nervt: that's annoying
+🤏|bisschen|a bit|ein bisschen
+⏳|gleich|in a moment|gleich also means same
+👀|gucken|to look|everyday for schauen
+🏃|abhauen|to take off, leave|ich hau ab
+💸|die Kohle|the cash (slang)|literally coal
+🍻|die Kneipe|the pub|die Kneipen
+🏪|der Kiosk|the corner shop|die Kioske
+🥤|die Schorle|the juice with sparkling water|die Schorlen
+📱|das Handy|the mobile phone|die Handys
+😅|peinlich|embarrassing|
+🤯|der Quatsch|the nonsense|no plural
+🧑‍🤝‍🧑|der Kumpel|the mate, buddy|die Kumpel
+😴|der Feierabend|the end of the workday|die Feierabende
+🛠️|klappen|to work out|es hat geklappt
+🤝|quatschen|to chat|ich habe gequatscht
+🙃|trotzdem|anyway, still|
+🤷|halt|just, simply|das ist halt so: that's just how it is
+😋|lecker essen|to eat something tasty|lecker essen gehen`,
 markt: `🍎|der Apfel|the apple|die Äpfel
 🥚|das Ei|the egg|die Eier
 🥛|die Milch|the milk|no plural
