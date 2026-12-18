@@ -43,7 +43,7 @@ const player=new Audio(),clips=new Map();let turn=0,device=null;player.preserves
 const REC=new Set(window.AUDIO||[]),file=(t,w)=>w+'-'+hash(t).slice(1),has=(t,w)=>REC.has(file(t,w));
 const findDevice=()=>{try{const v=speechSynthesis.getVoices().filter(v=>/^de/i.test(v.lang));device=v.find(x=>/natural|premium|enhanced|google/i.test(x.name))||v[0]||null}catch(e){}};
 try{speechSynthesis.addEventListener('voiceschanged',findDevice)}catch(e){}findDevice();
-const clip=(text,who)=>{const k=file(text,who);if(!clips.has(k)){if(clips.size>60){const[a,u]=clips.entries().next().value;clips.delete(a);u.then(URL.revokeObjectURL).catch(()=>{})}const p=fetch(`audio/${k}.mp3`).then(async r=>{if(!r.ok)throw Error(r.status);return URL.createObjectURL(await r.blob())});p.catch(()=>clips.delete(k));clips.set(k,p)}return clips.get(k)};
+const clip=(text,who)=>{const k=file(text,who);if(!clips.has(k)){if(clips.size>60){const[a,u]=clips.entries().next().value;clips.delete(a);u.then(URL.revokeObjectURL).catch(()=>{})}const p=fetch(`audio/${k}.mp3?2`).then(async r=>{if(!r.ok)throw Error(r.status);return URL.createObjectURL(await r.blob())});p.catch(()=>clips.delete(k));clips.set(k,p)}return clips.get(k)};
 const hush=()=>{turn++;player.pause();try{speechSynthesis.cancel()}catch(e){}};
 const deviceSay=t=>new Promise((ok,no)=>{if(!device)return no();const u=new SpeechSynthesisUtterance(t);u.voice=device;u.lang=device.lang;u.rate=.95*O.speed;u.onend=ok;u.onerror=no;speechSynthesis.speak(u)});
 // Plays lines in order. Resolves true when they were heard, false when anything stopped or failed.
@@ -211,7 +211,7 @@ function places(){
   $('sheet-b').firstChild.onclick=e=>{const b=e.target.closest('[data-s]');if(!b)return;const s=b.dataset.s||SCENES[Math.random()*SCENES.length|0][0];if(!b.dataset.s)return run({scene:s,talk:1});
     const cs=all.filter(c=>c.scene===s),n=f=>cs.filter(f).length;sheet(sceneOf[s][3]+' '+sceneOf[s][1],`<div class="kinds">${[['talk','Dialogue',n(c=>c.talk)+' lines, in order'],['s','Sentences',n(c=>c.kind==='s')],['w','Words',n(c=>c.kind==='w')],['','Mix','Due cards first']].map(x=>`<button data-k="${x[0]}">${x[1]}<span>${x[2]}</span></button>`).join('')}</div>`);
     $('sheet-b').firstChild.onclick=v=>{const k=v.target.closest('[data-k]')?.dataset.k;if(k!==undefined)run(k==='talk'?{scene:s,talk:1}:{scene:s,kind:k||undefined})}};
-  const run=f=>{mode=5;start(f);shut()};
+  const run=f=>{mode=f.scene==='alltag'?7:5;start(f);shut()};
 }
 function grammar(){sheet('Drill one grammar point',`<div class="kinds">${GRAMMAR.map(([t,n,x])=>`<button data-t="${t}">${n}<span><i lang="de" style="font-style:normal">${x}</i><br>${share(all.filter(c=>c.tag===t))}</span></button>`).join('')}</div>`);$('sheet-b').firstChild.onclick=e=>{const t=e.target.closest('[data-t]')?.dataset.t;if(t){mode=6;start({tag:t});shut()}}}
 function progress(){
